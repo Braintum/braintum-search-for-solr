@@ -735,6 +735,17 @@ final class ToolsScreen extends Screen {
 			return;
 		}
 
+		if ( ! $history->available() ) {
+			// Said plainly, rather than an empty list that reads as "nothing has
+			// ever run". Indexing itself is unaffected.
+			printf(
+				'<div class="notice notice-warning inline"><p>%s</p></div>',
+				esc_html__( 'Indexing history is unavailable because its database tables could not be created. Indexing still works. Check that the database user can create tables, then reload this page to try again.', 'braintum-search-for-solr' )
+			);
+
+			return;
+		}
+
 		$runs = $history->recent( 15 );
 
 		if ( array() === $runs ) {

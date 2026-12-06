@@ -15,11 +15,15 @@ the numbers below are what CI actually runs.
 | WooCommerce | Current stable, or the previous minor | Current stable |
 | MySQL / MariaDB | Whatever your WordPress requires | |
 
-Braintum Search needs no PHP extension beyond what WordPress itself requires. It uses
-the WordPress HTTP API rather than cURL directly, and `sodium` — bundled with PHP
-7.2 and later — for encrypting stored credentials. Where `sodium` is somehow
-absent, credential storage reports itself unavailable and points you at
-`wp-config.php` instead of failing quietly.
+Braintum Search needs the `mbstring` and `filter` extensions, both enabled in PHP
+by default. WordPress polyfills only two multibyte functions, and core avoids
+`filter_var()` because the extension can be missing, so neither can be assumed.
+If either is absent the plugin stays inactive and says which one on the Plugins
+screen, rather than failing later with a fatal error.
+
+It uses the WordPress HTTP API rather than cURL directly, and `sodium` for
+encrypting stored credentials. Where the `sodium` extension is absent, the
+`sodium_compat` library bundled with WordPress stands in for it.
 
 ## Solr
 

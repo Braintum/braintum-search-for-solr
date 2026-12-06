@@ -48,11 +48,15 @@ final class Tables {
 	public const VERSION = 1;
 
 	/**
-	 * Whether this request has already verified the tables.
+	 * What ensure() found this request, once it has looked.
 	 *
-	 * @var bool
+	 * Null until then. Cached so that a request recording many runs checks once,
+	 * and so that one whose install failed does not retry it on every write.
+	 * A later request does retry, because a failed install records no version.
+	 *
+	 * @var bool|null
 	 */
-	private static $verified = false;
+	private static $ensured = null;
 
 	/**
 	 * Whether both tables were found, once this request has looked.
@@ -90,35 +94,53 @@ final class Tables {
 	/**
 	 * Install or update the tables if they are not current.
 	 *
+	 * The recorded version is trusted: it is written only once both tables have
+	 * been seen to exist, so a matching version means a past install succeeded.
+	 * Anything else installs, and an install that fails leaves no version behind,
+	 * so the next request tries again rather than assuming the tables are there.
+	 *
 	 * @since 0.8.0
+	 * @since 1.0.0 Returns whether the tables are present.
 	 *
 	 * @param bool $force Install even if the version matches.
-	 * @return void
+	 * @return bool Whether both tables are present.
 	 */
-	public static function ensure( bool $force = false ): void {
-		if ( self::$verified && ! $force ) {
-			return;
+	public static function ensure( bool $force = false ): bool {
+		if ( null !== self::$ensured && ! $force ) {
+			return self::$ensured;
 		}
-
-		self::$verified = true;
 
 		if ( ! $force && (int) get_option( self::OPTION_VERSION, 0 ) === self::VERSION ) {
-			return;
+			self::$ensured = true;
+
+			return true;
 		}
 
-		self::install();
+		self::$ensured = self::install();
 
-		self::$present = null;
+		return self::$ensured;
 	}
 
 	/**
-	 * Create the tables.
+	 * Create the tables, and record the version only if they now exist.
+	 *
+	 * The return value of dbDelta() says nothing useful about failure: it lists
+	 * the statements it meant to run, whether or not they ran. So success is
+	 * judged by looking for the tables afterwards.
+	 *
+	 * Database errors are suppressed while it runs. This is called from the
+	 * activation hook, where anything printed is "unexpected output", and with
+	 * WP_DEBUG on, wpdb prints every failed statement. The failure is not lost:
+	 * the version stays unrecorded, the next request retries, and the Tools
+	 * screen says history is unavailable until a retry succeeds.
 	 *
 	 * @since 0.8.0
+	 * @since 1.0.0 Returns whether the tables are present, and records the
+	 *              version only when they are.
 	 *
-	 * @return void
+	 * @return bool Whether both tables are present.
 	 */
-	public static function install(): void {
+	public static function install(): bool {
 		global $wpdb;
 
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
@@ -126,6 +148,8 @@ final class Tables {
 		$charset = $wpdb->get_charset_collate();
 		$runs    = self::runs();
 		$fails   = self::failures();
+
+		$suppressed = $wpdb->suppress_errors( true );
 
 		/*
 		 * dbDelta is particular about formatting: two spaces after PRIMARY KEY,
@@ -166,15 +190,30 @@ final class Tables {
 			) {$charset};"
 		);
 
-		update_option( self::OPTION_VERSION, self::VERSION, false );
+		// Look again rather than trust a result cached before the install.
+		self::$present = null;
+
+		$present = self::exist();
+
+		$wpdb->suppress_errors( $suppressed );
+
+		if ( $present ) {
+			update_option( self::OPTION_VERSION, self::VERSION, false );
+		} else {
+			// No version, so ensure() retries on a later request. Deleted rather
+			// than left alone, in case an older version is recorded for tables
+			// that have since gone.
+			delete_option( self::OPTION_VERSION );
+		}
+
+		return $present;
 	}
 
 	/**
-	 * Whether both tables are present.
+	 * Whether both tables are present, by asking the database.
 	 *
-	 * Used by the admin screens, which would rather say "history is
-	 * unavailable" than render an empty list that looks like "nothing has ever
-	 * run".
+	 * Unlike ensure(), this never installs and never trusts the recorded
+	 * version, which is what install() needs to judge its own result.
 	 *
 	 * @since 0.8.0
 	 *
@@ -190,8 +229,10 @@ final class Tables {
 		self::$present = false;
 
 		foreach ( array( self::runs(), self::failures() ) as $table ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
-			$found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) );
+			// esc_like(): the prefix and the names contain underscores, which
+			// LIKE would otherwise read as "any character".
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
 
 			if ( (string) $found !== $table ) {
 				return false;

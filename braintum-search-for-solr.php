@@ -68,36 +68,90 @@ if ( version_compare( PHP_VERSION, BRAINTUM_SEARCH_MIN_PHP, '>=' ) && is_readabl
 /**
  * Collect any unmet requirement.
  *
- * @since 0.1.0
+ * Returns codes, not messages. This runs on `plugins_loaded`, before `init`,
+ * and translating a string that early makes WordPress 6.7 and later warn that
+ * the text domain was loaded too soon. The messages are produced where they are
+ * shown, by braintum_search_requirement_message().
  *
- * @return string[] Human-readable problems. Empty when the plugin can run.
+ * @since 0.1.0
+ * @since 1.0.0 Returns problem codes, and checks the PHP extensions the plugin
+ *              cannot run without.
+ *
+ * @return string[] Problem codes. Empty when the plugin can run.
  */
 function braintum_search_unmet_requirements() {
 	$problems = array();
 
 	if ( version_compare( PHP_VERSION, BRAINTUM_SEARCH_MIN_PHP, '<' ) ) {
-		$problems[] = sprintf(
-			/* translators: 1: required PHP version, 2: running PHP version. */
-			__( 'Braintum Search requires PHP %1$s or newer. This site runs PHP %2$s.', 'braintum-search-for-solr' ),
-			BRAINTUM_SEARCH_MIN_PHP,
-			PHP_VERSION
-		);
+		$problems[] = 'php';
 	}
 
 	if ( version_compare( get_bloginfo( 'version' ), BRAINTUM_SEARCH_MIN_WP, '<' ) ) {
-		$problems[] = sprintf(
-			/* translators: 1: required WordPress version, 2: running WordPress version. */
-			__( 'Braintum Search requires WordPress %1$s or newer. This site runs WordPress %2$s.', 'braintum-search-for-solr' ),
-			BRAINTUM_SEARCH_MIN_WP,
-			get_bloginfo( 'version' )
-		);
+		$problems[] = 'wordpress';
+	}
+
+	/*
+	 * Extensions the code calls without a fallback. WordPress polyfills only
+	 * mb_substr() and mb_strlen(), not the other multibyte functions used to
+	 * cut and compare search text; and core itself avoids filter_var() because
+	 * the filter extension can be missing, while the Solr address check relies
+	 * on it. Both ship with PHP by default, so this almost never fires, but a
+	 * host that removed one gets this notice instead of a fatal error.
+	 */
+	if ( ! extension_loaded( 'mbstring' ) ) {
+		$problems[] = 'mbstring';
+	}
+
+	if ( ! extension_loaded( 'filter' ) ) {
+		$problems[] = 'filter';
 	}
 
 	if ( ! is_readable( BRAINTUM_SEARCH_PLUGIN_DIR . 'vendor/autoload.php' ) ) {
-		$problems[] = __( 'Braintum Search is missing its autoloader. If you installed from source, run "composer install" in the plugin directory.', 'braintum-search-for-solr' );
+		$problems[] = 'autoloader';
 	}
 
 	return $problems;
+}
+
+/**
+ * Describe an unmet requirement.
+ *
+ * @since 1.0.0
+ *
+ * @param string $code Code from braintum_search_unmet_requirements().
+ * @return string Translated, human-readable problem.
+ */
+function braintum_search_requirement_message( $code ) {
+	switch ( $code ) {
+		case 'php':
+			return sprintf(
+				/* translators: 1: required PHP version, 2: running PHP version. */
+				__( 'Braintum Search requires PHP %1$s or newer. This site runs PHP %2$s.', 'braintum-search-for-solr' ),
+				BRAINTUM_SEARCH_MIN_PHP,
+				PHP_VERSION
+			);
+
+		case 'wordpress':
+			return sprintf(
+				/* translators: 1: required WordPress version, 2: running WordPress version. */
+				__( 'Braintum Search requires WordPress %1$s or newer. This site runs WordPress %2$s.', 'braintum-search-for-solr' ),
+				BRAINTUM_SEARCH_MIN_WP,
+				get_bloginfo( 'version' )
+			);
+
+		case 'mbstring':
+		case 'filter':
+			return sprintf(
+				/* translators: %s: name of a PHP extension, such as mbstring. */
+				__( 'Braintum Search requires the PHP %s extension, which is not enabled on this server. Your hosting provider can enable it.', 'braintum-search-for-solr' ),
+				$code
+			);
+
+		case 'autoloader':
+			return __( 'Braintum Search is missing its autoloader. If you installed from source, run "composer install" in the plugin directory.', 'braintum-search-for-solr' );
+	}
+
+	return '';
 }
 
 /**
@@ -106,13 +160,23 @@ function braintum_search_unmet_requirements() {
  * A missing autoloader or an old PHP version must never white-screen the site.
  * See plan Principle 1 and section 11.2.
  *
- * @since 0.1.0
+ * Shown on the Plugins screen only, which is where activation lands and where
+ * an administrator goes to deal with a plugin. Not on every admin page.
  *
- * @param string[] $problems Problems to display.
+ * @since 0.1.0
+ * @since 1.0.0 Takes problem codes, and is shown on the Plugins screen only.
+ *
+ * @param string[] $problems Problem codes.
  * @return void
  */
 function braintum_search_render_requirement_notice( $problems ) {
 	if ( ! current_user_can( 'activate_plugins' ) ) {
+		return;
+	}
+
+	$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+
+	if ( null === $screen || ! in_array( $screen->id, array( 'plugins', 'plugins-network' ), true ) ) {
 		return;
 	}
 
@@ -121,7 +185,7 @@ function braintum_search_render_requirement_notice( $problems ) {
 	echo '</strong></p><ul style="list-style:disc;margin-left:20px">';
 
 	foreach ( $problems as $problem ) {
-		echo '<li>' . esc_html( $problem ) . '</li>';
+		echo '<li>' . esc_html( braintum_search_requirement_message( $problem ) ) . '</li>';
 	}
 
 	echo '</ul></div>';
@@ -141,12 +205,12 @@ function braintum_search_boot() {
 	$problems = braintum_search_unmet_requirements();
 
 	if ( ! empty( $problems ) ) {
-		add_action(
-			'admin_notices',
-			function () use ( $problems ) {
-				braintum_search_render_requirement_notice( $problems );
-			}
-		);
+		$notice = function () use ( $problems ) {
+			braintum_search_render_requirement_notice( $problems );
+		};
+
+		add_action( 'admin_notices', $notice );
+		add_action( 'network_admin_notices', $notice );
 
 		return;
 	}

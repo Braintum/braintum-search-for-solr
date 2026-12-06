@@ -235,8 +235,12 @@ Two, both owned by `Support\Tables`:
 | `{prefix}braintum_search_index_runs` | One row per indexing run, pruned to the most recent fifty |
 | `{prefix}braintum_search_failures` | Objects that failed inside a run, capped per run |
 
-Created on activation, and checked again the first time a run is recorded —
-a site that was upgraded rather than activated never runs the activation hook.
+Created on activation, and checked again the first time a run is recorded or
+the Tools screen shows history — a site that was upgraded rather than
+activated, or a site in a network, never runs the activation hook. The version
+in `braintum_search_db_version` is written only after both tables are seen to
+exist, so a failed install is retried on the next request instead of being
+taken for a success.
 Bump `Tables::VERSION` when a column changes; `dbDelta` does the rest.
 
 Times are Unix timestamps in `bigint` columns rather than `datetime`. A

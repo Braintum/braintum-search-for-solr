@@ -79,7 +79,7 @@ final class Encryption {
 
 		$cipher = sodium_crypto_secretbox( $plaintext, $nonce, $key );
 
-		sodium_memzero( $key );
+		self::wipe( $key );
 
 		// Transport encoding for binary ciphertext so it survives a database
 		// text column. Not obfuscation: the plaintext is already encrypted.
@@ -125,7 +125,7 @@ final class Encryption {
 
 		$plaintext = sodium_crypto_secretbox_open( $cipher, $nonce, $key );
 
-		sodium_memzero( $key );
+		self::wipe( $key );
 
 		if ( false === $plaintext ) {
 			return Result::failure(
@@ -135,6 +135,28 @@ final class Encryption {
 		}
 
 		return Result::success( $plaintext );
+	}
+
+	/**
+	 * Overwrite a key in memory, where the runtime can.
+	 *
+	 * Best effort. Without the sodium extension, WordPress's bundled
+	 * sodium_compat supplies every function this class uses, but its
+	 * sodium_memzero() throws, because PHP code cannot wipe memory. Encryption
+	 * itself works there, so a missing wipe must not turn into a fatal error
+	 * while credentials are being saved.
+	 *
+	 * @param string $key Key to wipe. Null afterwards when the extension wiped
+	 *                    it, an empty string when it could not.
+	 * @param-out string|null $key
+	 * @return void
+	 */
+	private static function wipe( string &$key ): void {
+		try {
+			sodium_memzero( $key );
+		} catch ( \SodiumException $e ) {
+			$key = '';
+		}
 	}
 
 	/**
