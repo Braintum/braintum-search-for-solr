@@ -33,7 +33,8 @@ filesystem.
 
 = Requirements =
 
-* PHP 8.3 or newer
+* PHP 8.3 or newer, with the mbstring and filter extensions (both enabled by
+  default)
 * WordPress 6.9 or newer
 * An Apache Solr server you can reach from your WordPress host, version 9.10 or
   newer. Solr 10 is recommended.
@@ -334,6 +335,11 @@ the same list.
 * Security: the Solr address check now covers IPv6. AAAA records are checked as
   well as A records, and IPv6 link-local, unique-local and IPv4-mapped addresses
   are judged like their IPv4 counterparts.
+* Fixed: if the history tables cannot be created, activation stays silent and the
+  next request tries again, instead of recording them as installed. Tools says
+  when history is unavailable.
+* A server missing the PHP mbstring or filter extension now gets a notice on the
+  Plugins screen instead of a fatal error.
 * Autocomplete and the popup answer through the REST API only. The `instant.php`
   fast path from development builds, and its `solrengine_instant_fast_path`
   filter, are removed.

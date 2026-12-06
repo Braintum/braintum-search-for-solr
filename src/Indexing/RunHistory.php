@@ -86,7 +86,11 @@ final class RunHistory {
 	public function open( string $kind, int $total = 0, string $target = '' ): int {
 		global $wpdb;
 
-		Tables::ensure();
+		if ( ! Tables::ensure() ) {
+			// History is a record, not a prerequisite. Writing to a table that
+			// is not there would only print a database error.
+			return 0;
+		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$inserted = $wpdb->insert(
@@ -131,7 +135,9 @@ final class RunHistory {
 			return;
 		}
 
-		Tables::ensure();
+		if ( ! Tables::ensure() ) {
+			return;
+		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$wpdb->update(
@@ -168,7 +174,9 @@ final class RunHistory {
 			return;
 		}
 
-		Tables::ensure();
+		if ( ! Tables::ensure() ) {
+			return;
+		}
 
 		$already = $this->recorded[ $run_id ] ?? 0;
 
@@ -203,6 +211,21 @@ final class RunHistory {
 	}
 
 	/**
+	 * Whether history can be recorded and read on this site.
+	 *
+	 * Installs the tables if they are missing, which covers a site in a network
+	 * that never ran the activation hook, and a site whose earlier install
+	 * failed. False means they could not be created.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return bool
+	 */
+	public function available(): bool {
+		return Tables::ensure();
+	}
+
+	/**
 	 * The most recent runs, newest first.
 	 *
 	 * @since 0.8.0
@@ -213,7 +236,7 @@ final class RunHistory {
 	public function recent( int $limit = 10 ): array {
 		global $wpdb;
 
-		if ( ! Tables::exist() ) {
+		if ( ! $this->available() ) {
 			return array();
 		}
 
@@ -247,7 +270,7 @@ final class RunHistory {
 	public function failures( int $run_id = 0, int $limit = 25 ): array {
 		global $wpdb;
 
-		if ( ! Tables::exist() ) {
+		if ( ! $this->available() ) {
 			return array();
 		}
 
