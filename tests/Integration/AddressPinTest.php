@@ -129,11 +129,30 @@ final class AddressPinTest extends WP_UnitTestCase {
 	public function test_the_pin_does_not_outlive_the_request( string $transport ): void {
 		$this->use_transport( $transport );
 
+		// Compared rather than expected to be empty: WooCommerce keeps a
+		// listener of its own on the first of these.
+		$before = $this->listeners();
+
 		$this->solr( array( '127.0.0.1' ) )->get_admin( 'admin/info/system' );
 
 		$this->assertWPError( wp_remote_get( 'http://' . self::HOST . ':' . self::$port . '/' ) );
-		$this->assertFalse( has_action( 'http_api_curl' ) );
-		$this->assertFalse( has_action( 'requests-fsockopen.remote_socket' ) );
+		$this->assertSame( $before, $this->listeners() );
+	}
+
+	/**
+	 * How many listeners each hook the pin uses has.
+	 *
+	 * @return array<string,int>
+	 */
+	private function listeners(): array {
+		$counts = array();
+
+		foreach ( array( 'http_api_curl', 'requests-fsockopen.remote_socket' ) as $hook ) {
+			$callbacks       = isset( $GLOBALS['wp_filter'][ $hook ] ) ? $GLOBALS['wp_filter'][ $hook ]->callbacks : array();
+			$counts[ $hook ] = array_sum( array_map( 'count', $callbacks ) );
+		}
+
+		return $counts;
 	}
 
 	public function test_a_host_without_a_validated_address_is_never_contacted(): void {
