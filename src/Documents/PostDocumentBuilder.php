@@ -140,7 +140,7 @@ final class PostDocumentBuilder {
 		$this->set( $fields, DocumentFields::OBJECT_ID, FieldType::INT, $post->ID );
 		$this->set( $fields, DocumentFields::POST_TYPE, FieldType::STRING, $post->post_type );
 		$this->set( $fields, DocumentFields::STATUS, FieldType::STRING, $post->post_status );
-		$this->set( $fields, DocumentFields::VISIBILITY, FieldType::STRING, $this->visibility_of( $post ) );
+		$this->set( $fields, DocumentFields::VISIBILITY, FieldType::STRING, self::visibility_of( $post ) );
 
 		// Title is indexed twice on purpose: analysed for searching, and as a
 		// string for sorting, which needs docValues and cannot be analysed.
@@ -281,15 +281,26 @@ final class PostDocumentBuilder {
 	/**
 	 * How visible this post is, as a single value.
 	 *
+	 * Public and static because the index is asked once and the post a second
+	 * time: a hit for something that has since been unpublished has to be
+	 * recognised by the same rule that wrote it. See ResultHydration.
+	 *
+	 * An attachment has no status of its own; get_post_status() answers with the
+	 * one it inherits from the post it is attached to.
+	 *
+	 * @since 1.0.0
+	 *
 	 * @param WP_Post $post Post.
-	 * @return string
+	 * @return string One of public, private or password.
 	 */
-	private function visibility_of( WP_Post $post ): string {
+	public static function visibility_of( WP_Post $post ): string {
 		if ( '' !== $post->post_password ) {
 			return 'password';
 		}
 
-		return 'private' === $post->post_status ? 'private' : 'public';
+		$status = get_post_status_object( (string) get_post_status( $post ) );
+
+		return null !== $status && $status->public ? 'public' : 'private';
 	}
 
 	/**

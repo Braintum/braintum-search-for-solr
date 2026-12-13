@@ -54,6 +54,22 @@ final class LogPrivacyTest extends WP_UnitTestCase {
 		$this->assertMarkerAbsent( $logger );
 	}
 
+	public function test_a_refused_search_is_logged_without_its_text(): void {
+		$logger = $this->logger();
+		$reply  = Result::success(
+			array(
+				'status' => 400,
+				// Solr quotes the query it could not parse.
+				'body'   => (string) wp_json_encode( array( 'error' => array( 'msg' => 'Cannot parse ' . self::MARKER ) ) ),
+			)
+		);
+
+		$this->transport( $logger, $reply )->get_in( 'wordpress', 'select', $this->query() );
+
+		$this->assertSame( 400, $logger->entries[0]['context']['status'] );
+		$this->assertMarkerAbsent( $logger );
+	}
+
 	public function test_the_logged_url_keeps_the_handler_and_parameter_names(): void {
 		$logger = $this->logger();
 
@@ -104,7 +120,7 @@ final class LogPrivacyTest extends WP_UnitTestCase {
 				$this->reply = $reply;
 			}
 
-			public function send( string $method, string $url, array $headers, ?string $body, int $timeout, bool $verify_tls, int $max_bytes ): Result {
+			public function send( string $method, string $url, array $headers, ?string $body, int $timeout, bool $verify_tls, int $max_bytes, array $addresses ): Result {
 				return $this->reply;
 			}
 		};

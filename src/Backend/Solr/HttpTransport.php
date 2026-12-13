@@ -30,6 +30,9 @@ use BraintumSearch\Support\Credentials;
  *
  * - No redirects. A 3xx from the configured host is an error, never a hop,
  *   because following one would leave the validated address behind.
+ * - Connections go only to the addresses the endpoint was validated against.
+ *   The host is never looked up a second time, so a DNS answer that changes
+ *   after validation cannot redirect the request.
  * - Response bodies are capped, so a hostile or broken server cannot exhaust
  *   memory through a reply to a ping.
  * - JSON only. Nothing that crosses the network is ever unserialised.
@@ -260,7 +263,8 @@ final class HttpTransport {
 			$encoded,
 			$this->timeout,
 			$this->verify_tls,
-			self::MAX_RESPONSE_BYTES
+			self::MAX_RESPONSE_BYTES,
+			$this->endpoint->resolved_ips()
 		);
 
 		$elapsed = (int) round( ( microtime( true ) - $started ) * 1000 );
@@ -319,7 +323,27 @@ final class HttpTransport {
 			return Result::failure( 'not_found', 'Solr has no such collection or handler.', array( 'status' => $status ) );
 		}
 
+		if ( in_array( $status, array( 413, 414, 431 ), true ) ) {
+			// Too long, in one of three places. Answered by Solr's web server
+			// rather than by Solr, so the body is a page of HTML.
+			return Result::failure( Result::REQUEST_REJECTED, 'The request was too long for Solr to accept.', array( 'status' => $status ) );
+		}
+
 		$decoded = json_decode( $body, true );
+
+		if ( $status >= 400 ) {
+			// Without Solr's own message, which can quote the search text. The
+			// status and the parameter names are enough to know where to look.
+			$this->logger->warning(
+				'Solr refused a request',
+				array(
+					'method' => $method,
+					'url'    => self::loggable_url( $url ),
+					'status' => $status,
+					'ms'     => $elapsed,
+				)
+			);
+		}
 
 		if ( null === $decoded && '' !== trim( $body ) ) {
 			return Result::failure(
@@ -331,7 +355,8 @@ final class HttpTransport {
 
 		if ( $status >= 400 ) {
 			return Result::failure(
-				'solr_error',
+				// A 400 is about this request. Solr itself is up and answering.
+				400 === $status ? Result::REQUEST_REJECTED : 'solr_error',
 				$this->extract_error( $decoded, $status ),
 				array(
 					'status' => $status,

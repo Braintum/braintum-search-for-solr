@@ -21,7 +21,9 @@ by default. WordPress polyfills only two multibyte functions, and core avoids
 If either is absent the plugin stays inactive and says which one on the Plugins
 screen, rather than failing later with a fatal error.
 
-It uses the WordPress HTTP API rather than cURL directly, and `sodium` for
+It uses the WordPress HTTP API rather than cURL directly (though reaching Solr
+over HTTPS by host name needs the cURL extension, see
+[security.md](security.md)), and `sodium` for
 encrypting stored credentials. Where the `sodium` extension is absent, the
 `sodium_compat` library bundled with WordPress stands in for it.
 

@@ -42,6 +42,11 @@ interface Sender {
 	 * @param int                  $timeout    Seconds to wait for the response.
 	 * @param bool                 $verify_tls Whether to verify TLS certificates.
 	 * @param int                  $max_bytes  Largest response body to accept.
+	 * @param string[]             $addresses  Validated addresses of the URL's
+	 *                                         host. The connection must go to one
+	 *                                         of these and to nothing else: looking
+	 *                                         the host up again would reopen the
+	 *                                         gap validation closed.
 	 * @return Result Success carrying `array{status:int,body:string}`, or a
 	 *                failure whose code is one of `timeout`, `unresolvable`,
 	 *                `tls_failed`, `unreachable` or `no_transport`.
@@ -53,6 +58,7 @@ interface Sender {
 		?string $body,
 		int $timeout,
 		bool $verify_tls,
-		int $max_bytes
+		int $max_bytes,
+		array $addresses
 	): Result;
 }

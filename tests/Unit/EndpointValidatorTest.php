@@ -311,7 +311,7 @@ final class EndpointValidatorTest extends TestCase {
 		$this->assertSame( 'wp-site_1.a', $result->value()->collection() );
 	}
 
-	public function test_resolved_addresses_are_recorded_for_later_comparison(): void {
+	public function test_resolved_addresses_are_recorded_for_the_connection(): void {
 		$endpoint = $this->validator( array( '203.0.113.10', '203.0.113.11' ) )
 			->validate( 'https://solr.example.com:8983/solr', 'wp' )
 			->value();
@@ -326,6 +326,56 @@ final class EndpointValidatorTest extends TestCase {
 			->validate( 'https://solr.example.com:8983/solr', 'wp', false );
 
 		$this->assertSame( 'private_address', $result->code() );
+	}
+
+	/**
+	 * Names cURL or the HTTP API would read differently from the validator. Each
+	 * would be connected to under another name than the one that was pinned.
+	 *
+	 * @dataProvider ambiguous_hosts
+	 */
+	public function test_a_host_that_can_be_read_two_ways_is_rejected( string $host ): void {
+		$result = $this->validator()->validate( 'https://' . $host . ':8983/solr', 'wp', true );
+
+		$this->assertSame( 'unparseable', $result->code(), 'Accepted ' . $host );
+	}
+
+	/**
+	 * @return array<string,array{0:string}>
+	 */
+	public function ambiguous_hosts(): array {
+		return array(
+			'percent-encoded dot' => array( 'solr%2eexample.com' ),
+			'unicode'             => array( 'sölr.example.com' ),
+			'trailing dot'        => array( 'solr.example.com.' ),
+			'decimal address'     => array( '2130706433' ),
+			'hexadecimal address' => array( '0x7f000001' ), // phpcs:ignore PHPCompatibility.Miscellaneous.ValidIntegers.HexNumericStringFound -- A host name, never read as a number.
+			'short address'       => array( '127.1' ),
+			'octal address'       => array( '0177.0.0.01' ),
+			'mixed address'       => array( '0x7f.1' ),
+		);
+	}
+
+	/**
+	 * @dataProvider ordinary_hosts
+	 */
+	public function test_ordinary_host_names_are_accepted( string $host ): void {
+		$this->assertTrue( $this->validator()->validate( 'https://' . $host . ':8983/solr', 'wp' )->is_ok(), 'Rejected ' . $host );
+	}
+
+	/**
+	 * @return array<int,array{0:string}>
+	 */
+	public function ordinary_hosts(): array {
+		return array(
+			array( 'solr' ),
+			array( 'solr1' ),
+			array( 'solr_search' ),
+			array( 'SOLR.Example.com' ),
+			array( 'my-project-solr-1' ),
+			array( '1.solr.internal' ),
+			array( 'xn--slr-sna.example.com' ),
+		);
 	}
 
 	// -- IPv6 ----------------------------------------------------------------

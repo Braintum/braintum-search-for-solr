@@ -222,11 +222,17 @@ final class ShopIntegration {
 	 * @return array<string,mixed>
 	 */
 	public function mark_collection_query( $vars, $block ) {
-		if ( ! is_array( $vars ) || ! $block instanceof WP_Block || ! $this->is_available() ) {
+		if ( ! is_array( $vars ) || ! $block instanceof WP_Block ) {
 			return $vars;
 		}
 
 		if ( empty( $block->context['query']['isProductCollectionBlock'] ) ) {
+			return $vars;
+		}
+
+		// Asked last. This fires for every Query Loop block, and the answer
+		// costs a search backend and the DNS lookup that validates its address.
+		if ( ! $this->is_available() ) {
 			return $vars;
 		}
 

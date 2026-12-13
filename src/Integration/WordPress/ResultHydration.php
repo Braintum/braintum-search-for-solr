@@ -8,6 +8,7 @@
 namespace BraintumSearch\Integration\WordPress;
 
 use BraintumSearch\Contracts\SearchResults;
+use BraintumSearch\Documents\PostDocumentBuilder;
 use WP_Post;
 use WP_Query;
 
@@ -29,6 +30,11 @@ final class ResultHydration {
 	 * handed full objects: callers that asked for IDs treat the return value as
 	 * scalars, and handing them objects produces errors far from here.
 	 *
+	 * Every hit is checked against the post as it is now. The index is updated
+	 * in the background, so for a moment it can still hold a post that has just
+	 * been unpublished, trashed or given a password, and WordPress does not
+	 * check the status of posts it is handed this way.
+	 *
 	 * @since 0.7.0
 	 *
 	 * @param SearchResults $results Results.
@@ -44,26 +50,29 @@ final class ResultHydration {
 
 		$fields = (string) $query->get( 'fields' );
 
-		if ( 'ids' === $fields ) {
-			return $ids;
-		}
-
 		// One query for every post, rather than one per post while the theme
 		// renders. Without this a page of ten results costs ten queries plus
 		// their meta and term lookups.
-		_prime_post_caches( $ids, true, true );
+		// Callers that asked for identifiers read neither.
+		$whole = 'ids' !== $fields && 'id=>parent' !== $fields;
+
+		_prime_post_caches( $ids, $whole, $whole );
 
 		$posts = array();
 
 		foreach ( $ids as $id ) {
 			$post = get_post( $id );
 
-			if ( $post instanceof WP_Post ) {
+			if ( $post instanceof WP_Post && 'public' === PostDocumentBuilder::visibility_of( $post ) ) {
 				// Relevance order comes from the index, so the posts are
 				// appended in the order the hits arrived rather than the order
 				// a database would have returned them.
 				$posts[] = $post;
 			}
+		}
+
+		if ( 'ids' === $fields ) {
+			return wp_list_pluck( $posts, 'ID' );
 		}
 
 		if ( 'id=>parent' === $fields ) {
