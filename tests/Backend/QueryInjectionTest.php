@@ -210,6 +210,51 @@ final class QueryInjectionTest extends TestCase {
 		$this->assertStringContainsString( '\\:', $clause );
 	}
 
+	/**
+	 * @dataProvider awkward_values
+	 */
+	public function test_solr_reads_any_filter_value_as_a_value( string $value ): void {
+		$clause   = FilterRegistry::defaults()->clause_for( 'post_type', array( $value ) );
+		$response = self::call(
+			'GET',
+			'/select',
+			null,
+			array(
+				'q'  => '*:*',
+				'fq' => $clause,
+			)
+		);
+
+		$this->assertArrayNotHasKey( 'error', $response, $clause );
+		$this->assertSame( 0, $response['response']['numFound'] );
+	}
+
+	/**
+	 * "post" is in each one that could end the term early, because it is a
+	 * value the fixtures have and would match if it did.
+	 *
+	 * @return array<int,array{0:string}>
+	 */
+	public function awkward_values(): array {
+		return array(
+			array( 'OR' ),
+			array( 'AND' ),
+			array( 'NOT' ),
+			array( 'TO' ),
+			array( '&&' ),
+			array( '||' ),
+			array( '&&&' ),
+			array( '\\' ),
+			array( "x\tOR\tpost" ),
+			array( "x\npost" ),
+			array( "x\rpost" ),
+			array( "x\u{3000}post" ),
+			array( 'x) OR (post' ),
+			array( '/post/' ),
+			array( 'pos?' ),
+		);
+	}
+
 	public function test_the_result_of_a_no_match_query_is_empty_rather_than_everything(): void {
 		$results = $this->search( 'zzzznothingmatchesthis', self::SITE );
 

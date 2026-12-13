@@ -1412,6 +1412,12 @@ final class Bootstrap {
 		add_filter(
 			'posts_pre_query',
 			static function ( $posts, $query ) use ( $resolve ) {
+				// The same care as above: this fires for every query on the
+				// page, and only the one marked there is worth a backend.
+				if ( null !== $posts || ! QueryIntegration::is_marked( $query ) ) {
+					return $posts;
+				}
+
 				$integration = $resolve();
 
 				return null === $integration ? $posts : $integration->maybe_substitute( $posts, $query );

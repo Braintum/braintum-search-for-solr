@@ -45,6 +45,7 @@ final class WpHttpSender implements Sender {
 	 * @param int                  $timeout    Seconds to wait.
 	 * @param bool                 $verify_tls Whether to verify TLS.
 	 * @param int                  $max_bytes  Largest body to accept.
+	 * @param string[]             $addresses  Validated addresses of the host.
 	 * @return Result
 	 */
 	public function send(
@@ -54,10 +55,32 @@ final class WpHttpSender implements Sender {
 		?string $body,
 		int $timeout,
 		bool $verify_tls,
-		int $max_bytes
+		int $max_bytes,
+		array $addresses
 	): Result {
 		if ( ! self::is_available() ) {
 			return Result::failure( 'no_transport', 'The WordPress HTTP API is unavailable.' );
+		}
+
+		$parts = parse_url( $url ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- See EndpointValidator.
+		$host  = is_array( $parts ) ? (string) ( $parts['host'] ?? '' ) : '';
+		$https = is_array( $parts ) && 'https' === ( $parts['scheme'] ?? '' );
+		$pin   = null;
+
+		// An IP literal needs no lookup, so there is nothing to pin.
+		if ( false === filter_var( trim( $host, '[]' ), FILTER_VALIDATE_IP ) ) {
+			if ( '' === $host || array() === $addresses ) {
+				return Result::failure( 'unresolvable', 'The host has no validated address to connect to.' );
+			}
+
+			if ( $https && $verify_tls && ! self::has_curl() ) {
+				// The streams transport takes the name it checks the certificate
+				// against from the address it connects to, so it can honour the
+				// pin or the certificate but not both. Refused, not sent unpinned.
+				return Result::failure( 'no_transport', 'Connecting to a host name over HTTPS needs the PHP cURL extension.' );
+			}
+
+			$pin = new AddressPin( $host, (int) ( $parts['port'] ?? ( $https ? 443 : 80 ) ), $addresses );
 		}
 
 		$args = array(
@@ -72,7 +95,17 @@ final class WpHttpSender implements Sender {
 			$args['body'] = $body;
 		}
 
-		$response = wp_remote_request( $url, $args );
+		if ( null !== $pin ) {
+			$pin->attach();
+		}
+
+		try {
+			$response = wp_remote_request( $url, $args );
+		} finally {
+			if ( null !== $pin ) {
+				$pin->detach();
+			}
+		}
 
 		if ( is_wp_error( $response ) ) {
 			// The prototype checked whether the body was false, which it never
@@ -91,6 +124,15 @@ final class WpHttpSender implements Sender {
 				'body'   => (string) wp_remote_retrieve_body( $response ),
 			)
 		);
+	}
+
+	/**
+	 * Whether WordPress will use cURL for an HTTPS request.
+	 *
+	 * @return bool
+	 */
+	private static function has_curl(): bool {
+		return \WpOrg\Requests\Transport\Curl::test( array( \WpOrg\Requests\Capability::SSL => true ) );
 	}
 
 	/**

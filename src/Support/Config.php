@@ -250,6 +250,22 @@ final class Config {
 	}
 
 	/**
+	 * The deepest results page a visitor may ask for.
+	 *
+	 * Past a few hundred pages nobody is reading; something is enumerating the
+	 * index. The limit is `search.deep_paging_limit` results, here so that the
+	 * results page and the REST endpoint stop at the same place.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $per_page Results on one page.
+	 * @return int At least 1.
+	 */
+	public function last_page( int $per_page ): int {
+		return max( 1, intdiv( $this->get_int( 'search.deep_paging_limit', 1000 ), max( 1, $per_page ) ) );
+	}
+
+	/**
 	 * Read a value as a boolean.
 	 *
 	 * @since 0.1.0

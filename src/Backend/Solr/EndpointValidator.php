@@ -25,12 +25,10 @@ use BraintumSearch\Contracts\Result;
  * and permits private targets only when an administrator has explicitly said
  * that is what they meant.
  *
- * What this does not fully close: DNS rebinding. The address checked here can
- * differ from the address connected to later. The resolved addresses are
- * recorded on the Endpoint for a request-time comparison, which the transport
- * does not make yet. The attacker also already
- * needs manage_options, which is close to full control of the site. The
- * security documentation states both facts rather than implying completeness.
+ * The addresses checked here are recorded on the Endpoint, and the transport
+ * connects to those and to nothing else ({@see AddressPin}). The host is not
+ * looked up again between the check and the connection, so DNS rebinding cannot
+ * swap a checked address for an internal one.
  *
  * @since 0.1.0
  */
@@ -154,6 +152,10 @@ final class EndpointValidator {
 			);
 		}
 
+		if ( ! $this->is_plain_host( $host ) ) {
+			return Result::failure( 'unparseable', __( 'That address could not be understood. It should look like https://solr.example.com:8983/solr', 'braintum-search-for-solr' ) );
+		}
+
 		$addresses = $this->resolve( $host );
 
 		if ( array() === $addresses ) {
@@ -265,6 +267,30 @@ final class EndpointValidator {
 	 */
 	private function is_valid_collection( string $collection ): bool {
 		return 1 === preg_match( '/^[A-Za-z0-9][A-Za-z0-9_.\-]*$/', $collection );
+	}
+
+	/**
+	 * Whether a host is an IP literal or an ordinary ASCII host name.
+	 *
+	 * The name checked here has to be the name connected to, character for
+	 * character, or the connection is not held to the checked addresses. cURL
+	 * decodes "%2e", the HTTP API rewrites Unicode names to punycode, and a
+	 * trailing dot is kept by some libraries and dropped by others. So none of
+	 * them is accepted. An internationalised name works in its "xn--" form.
+	 *
+	 * A name ending in a number ("2130706433", "0x7f.1") is an IPv4 address in
+	 * disguise, which cURL converts itself without consulting the pin.
+	 *
+	 * @param string $host Host, lowercase.
+	 * @return bool
+	 */
+	private function is_plain_host( string $host ): bool {
+		if ( false !== filter_var( trim( $host, '[]' ), FILTER_VALIDATE_IP ) ) {
+			return true;
+		}
+
+		return 1 === preg_match( '/^[a-z0-9_]([a-z0-9_.-]*[a-z0-9_])?$/D', $host )
+			&& 0 === preg_match( '/(^|\.)([0-9]+|0x[0-9a-f]*)$/D', $host );
 	}
 
 	/**

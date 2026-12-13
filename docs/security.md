@@ -33,26 +33,41 @@ weaken the protection for every other plugin on the site.
 | Multicast, broadcast, reserved | Always blocked |
 | Loopback and private ranges (including ::1 and fc00::/7) | Permitted only with an explicit acknowledgement |
 | IPv6 forms of an IPv4 address (::ffff:0:0/96, ::/96, 64:ff9b::/96, 2002::/16) | Judged as the IPv4 address they carry |
+| Host names | Letters, digits, dots, hyphens and underscores. An address written as one number, in hex or in octal is rejected |
 | DNS | A and AAAA records both checked. Any unsafe answer rejects the host |
+| Connection | Made only to the addresses that were checked, never to a second DNS answer |
 | Ports | Allowlist: 80, 443, 8443, 8983. Widened only through a filter, in code |
 | Plain HTTP to a remote host | Rejected |
 | Redirects | Never followed. A 3xx is an error |
 | Response size | Capped |
 | Capability | `manage_options` only |
 
-Every rule has a test in `tests/Unit/EndpointValidatorTest.php`.
+The address rules are tested in `tests/Unit/EndpointValidatorTest.php`, the
+connection rule in `tests/Integration/AddressPinTest.php`.
 
 **Why both record types.** cURL connects over IPv6 when a host has an AAAA record.
 Until 1.0.0 the default resolver was `gethostbynamel()`, which returns IPv4 only,
 so a host with a public A record and a private AAAA record passed the check and
 was then reachable over IPv6. `DnsResolver` asks for both.
 
-**What this does not cover: DNS rebinding.** The address validated can differ
-from the address connected to later. The resolved addresses are recorded on the
-`Endpoint`, but the transport does not yet compare them at request time, so the
-check holds for the answer DNS gave when the address was saved. Note also that
-the attacker must already hold `manage_options`, which is close to full control
-of the site.
+**DNS rebinding.** A host name can answer the check with a safe address and the
+connection, a moment later, with an internal one. So the connection does not ask
+again. The host is resolved and checked once per request, the checked addresses
+travel with the `Endpoint` to the sender, and `AddressPin` makes WordPress's HTTP
+client connect to those: `CURLOPT_RESOLVE` when it uses cURL, the socket address
+when it uses PHP streams. The host name is still what the `Host` header and the
+TLS certificate are checked against.
+
+What follows from that:
+
+- PHP streams cannot connect to an address while checking the certificate for a
+  name. On a server without the cURL extension, HTTPS to a host name is therefore
+  refused while certificate checking is on, rather than sent unpinned.
+- With `WP_PROXY_HOST` set, the proxy makes the connection and does its own DNS
+  lookup. The pin has no effect there, and which hosts the proxy may reach is
+  the proxy's decision.
+- A Solr that listens only on IPv6 is best addressed as such:
+  `http://[::1]:8983` rather than `http://localhost:8983`.
 
 ## Credentials
 

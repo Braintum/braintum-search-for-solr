@@ -27,6 +27,17 @@ namespace BraintumSearch\Contracts;
 final class SearchQuery {
 
 	/**
+	 * Largest offset a query can carry.
+	 *
+	 * Not a paging limit: callers set those. It is far past the end of any
+	 * index, and leaves room to add a page without leaving 32 bits.
+	 *
+	 * @var int
+	 */
+	private const MAX_OFFSET = 2000000000;
+
+
+	/**
 	 * The visitor's search text. Treated as text, never as syntax.
 	 *
 	 * @var string
@@ -249,7 +260,10 @@ final class SearchQuery {
 	 * @return int
 	 */
 	public function offset(): int {
-		return ( $this->page - 1 ) * $this->per_page;
+		// Capped because the page number can come straight from a URL. Past
+		// PHP_INT_MAX the product becomes a float, which this return type
+		// refuses, and past 32 bits Solr refuses the request.
+		return (int) min( self::MAX_OFFSET, ( $this->page - 1 ) * $this->per_page );
 	}
 
 	/**

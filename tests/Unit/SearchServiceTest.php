@@ -315,6 +315,18 @@ final class SearchServiceTest extends TestCase {
 		$this->assertSame( 0, $breaker->successes );
 	}
 
+	public function test_a_refused_request_does_not_count_against_the_backend(): void {
+		// Otherwise a few requests with a malformed value would open the
+		// breaker and turn search off for every other visitor.
+		$breaker = $this->breaker( false );
+		$backend = $this->backend( Result::failure( Result::REQUEST_REJECTED, 'Cannot parse.' ) );
+		$result  = $this->service( $backend, null, null, $breaker )->suggest( new SuggestQuery( 'macb', 1 ) );
+
+		$this->assertTrue( $result->is_failure() );
+		$this->assertSame( array(), $breaker->failures );
+		$this->assertSame( 0, $breaker->successes );
+	}
+
 	public function test_a_backend_success_is_recorded(): void {
 		$breaker = $this->breaker( false );
 		$backend = $this->backend( Result::success( $this->suggestions() ) );

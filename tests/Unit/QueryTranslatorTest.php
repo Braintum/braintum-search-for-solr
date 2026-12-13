@@ -221,7 +221,29 @@ final class QueryTranslatorTest extends TestCase {
 			array( 'a"b', '\\"' ),
 			array( 'a(b', '\\(' ),
 			array( 'a*b', '\\*' ),
+			array( "a\tb", "\\\t" ),
+			array( "a\nb", "\\\n" ),
+			array( "a\rb", "\\\r" ),
+			array( "a\u{3000}b", "\\\u{3000}" ),
 		);
+	}
+
+	public function test_an_operator_on_its_own_is_escaped_into_a_value(): void {
+		$this->assertSame( '\\OR', QueryTranslator::escape( 'OR' ) );
+		$this->assertSame( '\\AND', QueryTranslator::escape( 'AND' ) );
+		$this->assertSame( '\\NOT', QueryTranslator::escape( 'NOT' ) );
+		$this->assertSame( 'NOTE', QueryTranslator::escape( 'NOTE' ) );
+		$this->assertSame( 'or', QueryTranslator::escape( 'or' ) );
+	}
+
+	public function test_an_enormous_page_number_still_has_an_offset(): void {
+		$params = $this->translator()->translate(
+			( new SearchQuery( 'laptop', 1 ) )->with_pagination( PHP_INT_MAX, 50 )
+		);
+
+		// Within the 32 bits Solr reads it into.
+		$this->assertLessThan( 2147483647 - 50, $params['start'] );
+		$this->assertGreaterThan( 0, $params['start'] );
 	}
 
 	public function test_relevance_uses_an_explicit_taxonomy_field(): void {

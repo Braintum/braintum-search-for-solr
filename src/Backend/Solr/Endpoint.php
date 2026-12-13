@@ -186,10 +186,8 @@ final class Endpoint {
 	/**
 	 * Addresses the host resolved to when it was validated.
 	 *
-	 * Kept so the transport can compare them against what the host resolves to
-	 * at request time. That narrows the DNS rebinding window without closing
-	 * it; see the security documentation, which says so plainly rather than
-	 * implying the problem is solved.
+	 * The transport connects to these and never looks the host up again, so the
+	 * address that was checked is the address that is used. See AddressPin.
 	 *
 	 * @since 0.1.0
 	 *

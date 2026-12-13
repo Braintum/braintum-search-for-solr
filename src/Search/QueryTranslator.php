@@ -459,8 +459,8 @@ final class QueryTranslator {
 	 * Escape a value so Solr treats it as a literal.
 	 *
 	 * Applied to every value that reaches a filter query, including ones from
-	 * the registry. A taxonomy term containing a colon, a quote or a space
-	 * would otherwise change what a filter matches.
+	 * the registry. A taxonomy term containing a colon, a quote or a space,
+	 * or one called "OR", would otherwise change what a filter matches.
 	 *
 	 * @since 0.4.0
 	 *
@@ -496,8 +496,16 @@ final class QueryTranslator {
 			$escaped = str_replace( $special, '\\' . $special, $escaped );
 		}
 
-		// A space would end the term and start a new clause.
-		return str_replace( ' ', '\\ ', $escaped );
+		// Any of these would end the term and start a new clause. They are the
+		// characters Solr's parser counts as whitespace, the last being the
+		// ideographic space.
+		foreach ( array( ' ', "\t", "\n", "\r", "\u{3000}" ) as $space ) {
+			$escaped = str_replace( $space, '\\' . $space, $escaped );
+		}
+
+		// Alone, these words are operators rather than values, and Solr refuses
+		// a clause that consists of one.
+		return in_array( $escaped, array( 'AND', 'OR', 'NOT' ), true ) ? '\\' . $escaped : $escaped;
 	}
 
 	/**

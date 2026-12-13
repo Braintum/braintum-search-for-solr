@@ -31,7 +31,7 @@ ignored.
 | Parameter | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `q` | string | `''` | The search text. Maximum 512 characters. Empty means browse. Words match whole; unlike the popup and the results page, the last word is not completed |
-| `page` | integer | `1` | |
+| `page` | integer | `1` | Paging stops at the 1,000th result (`search.deep_paging_limit`). A page past it is a 400. Since 1.0.0 |
 | `per_page` | integer | `10` | Maximum 50 |
 | `sort` | string | `relevance` | One of the enum below |
 | `post_type` | string[] | `[]` | Restrict to these types. Empty means every searchable type (see below) |
@@ -212,6 +212,7 @@ that can authenticate.
 | `braintum_search_invalid_filter_value` | 400 | A filter value is not usable for that filter's type |
 | `braintum_search_invalid_facet` | 400 | A facet key is not registered |
 | `braintum_search_invalid_post_type` | 400 | `post_type` named no searchable type. The response lists the ones that are. Since 1.0.0 |
+| `braintum_search_invalid_page` | 400 | `page` is past the paging limit. The response carries `last_page`. Since 1.0.0 |
 | `braintum_search_rate_limited` | 429 | Too many requests. Carries `retry_after` |
 | `braintum_search_backend_unavailable` | 503 | Solr could not be reached. Carries `retry_after` |
 

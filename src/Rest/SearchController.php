@@ -436,6 +436,28 @@ final class SearchController {
 			);
 		}
 
+		$page      = (int) $request->get_param( 'page' );
+		$per_page  = (int) $request->get_param( 'per_page' );
+		$last_page = $this->config->last_page( $per_page );
+
+		if ( $page > $last_page ) {
+			// Refused, where the results page shows its last page instead. A
+			// program walking the pages would read a repeated page as new
+			// results and never learn that it had reached the end.
+			return new WP_Error(
+				'braintum_search_invalid_page',
+				sprintf(
+					/* translators: %d: the last page number that can be requested. */
+					__( 'Paging stops at page %d for this page size.', 'braintum-search-for-solr' ),
+					$last_page
+				),
+				array(
+					'status'    => 400,
+					'last_page' => $last_page,
+				)
+			);
+		}
+
 		$query = new SearchQuery( (string) $request->get_param( 'q' ), $this->site_id );
 
 		$post_types = $this->post_types( $request );
@@ -458,7 +480,7 @@ final class SearchController {
 
 		$query = $query
 			->with_sort( (string) $request->get_param( 'sort' ) )
-			->with_pagination( (int) $request->get_param( 'page' ), (int) $request->get_param( 'per_page' ) )
+			->with_pagination( $page, $per_page )
 			->with_highlight( (bool) $request->get_param( 'highlight' ) );
 
 		$facets = $this->validate_facets( (array) $request->get_param( 'facets' ) );

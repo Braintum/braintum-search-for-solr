@@ -148,6 +148,23 @@ final class QueryIntegration {
 	}
 
 	/**
+	 * Whether mark_query() claimed a query.
+	 *
+	 * Static, and reads one query variable, so a posts_pre_query listener can
+	 * ask before building an instance. That filter fires for every menu, widget
+	 * and related-posts query on a page, and an instance costs a search backend
+	 * and the DNS lookup that validates its address.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param mixed $query The query.
+	 * @return bool
+	 */
+	public static function is_marked( $query ): bool {
+		return $query instanceof WP_Query && (bool) $query->get( self::FLAG );
+	}
+
+	/**
 	 * Return Solr results in place of a database query.
 	 *
 	 * @since 0.4.0
@@ -157,7 +174,7 @@ final class QueryIntegration {
 	 * @return array<int,mixed>|null
 	 */
 	public function maybe_substitute( $posts, $query ) {
-		if ( null !== $posts || ! $query instanceof WP_Query || ! $query->get( self::FLAG ) ) {
+		if ( null !== $posts || ! self::is_marked( $query ) ) {
 			return $posts;
 		}
 
@@ -256,15 +273,9 @@ final class QueryIntegration {
 		}
 
 		$per_page = min( $per_page, $this->config->get_int( 'search.max_rows', 50 ) );
-		$page     = max( 1, (int) $query->get( 'paged' ) );
 
-		// Deep paging is refused rather than served slowly. Past a few hundred
-		// pages nobody is reading; something is enumerating the index.
-		$ceiling = $this->config->get_int( 'search.deep_paging_limit', 1000 );
-
-		if ( $page * $per_page > $ceiling ) {
-			$page = max( 1, (int) floor( $ceiling / $per_page ) );
-		}
+		// Deep paging is refused rather than served slowly.
+		$page = min( max( 1, (int) $query->get( 'paged' ) ), $this->config->last_page( $per_page ) );
 
 		// Completed, so the results page finds what the search popup found
 		// for the same text: "hoo" is the start of "hoodie". SearchFilters

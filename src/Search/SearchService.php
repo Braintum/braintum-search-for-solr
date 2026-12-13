@@ -389,6 +389,12 @@ final class SearchService {
 	 * @return void
 	 */
 	private function record_failure( string $code ): void {
+		if ( Result::REQUEST_REJECTED === $code ) {
+			// The backend is up and refused one request. Counting it would let
+			// a handful of malformed URLs pause search for every visitor.
+			return;
+		}
+
 		$this->breaker->record_failure( $code );
 	}
 

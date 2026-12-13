@@ -22,6 +22,19 @@ namespace BraintumSearch\Contracts;
 final class Result {
 
 	/**
+	 * Failure code for a request the backend understood well enough to refuse.
+	 *
+	 * Separate from every other failure because it says nothing about whether
+	 * the backend works: the next request may be answered normally. The circuit
+	 * breaker ignores it for that reason.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @var string
+	 */
+	public const REQUEST_REJECTED = 'request_rejected';
+
+	/**
 	 * Whether the operation succeeded.
 	 *
 	 * @var bool

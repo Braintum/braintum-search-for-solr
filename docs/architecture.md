@@ -142,11 +142,13 @@ save_post / term / WooCommerce events
                    flags the query. Builds nothing, because this fires for
                    every menu and widget query on the page
 'posts_pre_query'  QueryIntegration::maybe_substitute()
+                   does nothing, and builds nothing, for an unmarked query
   -> Search\SearchService          cache, circuit breaker
   -> SearchBackend::search
   -> Search\QueryTranslator        the ONLY place Solr syntax is produced
   -> HttpTransport -> Search\ResponseParser
-  -> Integration\WordPress\ResultHydration   SearchHit[] -> WP_Post[]
+  -> Integration\WordPress\ResultHydration   SearchHit[] -> WP_Post[],
+                                   dropping posts that are no longer public
 ```
 
 `return null` from `posts_pre_query` is the entire fallback story: WordPress runs

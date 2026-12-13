@@ -2,7 +2,7 @@
 Contributors: braintum
 Tags: search, solr, relevance, faceted search, woocommerce
 Requires at least: 6.9
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.3
 Stable tag: 1.0.0
 License: GPLv2 or later
@@ -322,6 +322,15 @@ the same list.
   `braintum_search_modal_triggers` and `braintum_search_modal_width`.
 * Privacy: the debug log records which Solr handler and parameters a request
   used, never their values, so search text no longer reaches it.
+* Security: a connection to Solr goes only to the IP addresses that passed the
+  address check, so a DNS answer that changes afterwards cannot redirect it.
+  HTTPS to a host name now needs PHP's cURL extension.
+* Security: a post that was just unpublished, trashed or given a password no
+  longer appears on the results page while the index catches up.
+* Performance: menus, widgets and other queries that are not searches no longer
+  prepare the Solr connection.
+* Fixed: an unusual filter value or a very high page number in a URL could cause
+  an error, or pause Solr search for other visitors.
 * Fixed: the bundled Action Scheduler is now used on sites where no other plugin
   provides it. Before, background indexing quietly ran on WP-Cron there.
 * Fixed: uninstalling now also removes the circuit breaker's state, the price
