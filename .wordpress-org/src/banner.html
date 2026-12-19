@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<!--
+	The directory banner, at 1544x500. Rendered to PNG by bin/wporg-assets.js,
+	which also scales it to 772x250. Original artwork: no third-party marks.
+-->
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+	width:1544px;height:500px;overflow:hidden;position:relative;
+	font-family:"Inter","SF Pro Display",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+	color:#1d2127;
+	background:#f4f6fa radial-gradient(#c9cfdb 1.4px,transparent 1.4px) 0 0/26px 26px;
+}
+body::after{content:"";position:absolute;left:0;right:0;bottom:0;height:9px;background:linear-gradient(90deg,#4a6ff0,#1f3db3)}
+.logo{position:absolute;left:104px;top:120px;width:250px;height:250px;border-radius:56px;box-shadow:0 24px 50px -16px rgba(31,61,179,.45)}
+.text{position:absolute;left:418px;top:104px;width:650px}
+h1{margin:0;font-size:84px;line-height:1;font-weight:800;letter-spacing:-2px}
+.sub{margin:22px 0 34px;font-size:30px;color:#535a66}
+.chips{display:flex;flex-wrap:wrap;gap:14px;width:640px}
+.chip{display:flex;align-items:center;gap:12px;padding:10px 20px;border:2px solid #d9dde4;border-radius:999px;background:#fff;font-size:20px;color:#2b3039}
+.chip::before{content:"";width:10px;height:10px;border-radius:50%;background:#2f55d4}
+.card{position:absolute;left:1102px;top:62px;width:362px;background:#fff;border:2px solid #dfe2e8;border-radius:22px;box-shadow:0 24px 56px -16px rgba(16,24,40,.25);padding:22px}
+.field{display:flex;align-items:center;gap:12px;height:52px;padding:0 16px;border-radius:12px;background:#f5f6f8;border:2px solid #2f55d4;font-size:21px}
+.field svg{flex:none}
+.caret{display:inline-block;width:2px;height:24px;background:#1d2127;margin-left:1px;vertical-align:middle}
+.tabs{display:flex;gap:8px;margin:16px 0 6px}
+.tab{padding:5px 12px;border-radius:999px;background:#eef0f3;font-size:15px;color:#4a515c}
+.tab.on{background:#2f55d4;color:#fff}
+.hit{display:flex;align-items:center;gap:14px;padding:11px 4px;border-bottom:1px solid #eceef2}
+.hit:last-child{border-bottom:0}
+.thumb{flex:none;width:50px;height:50px;border-radius:10px}
+.t1{background:linear-gradient(135deg,#9db4f7,#4a6ff0)}
+.t2{background:linear-gradient(135deg,#f7c59d,#e0864a)}
+.t3{background:linear-gradient(135deg,#a6dcc3,#3f9e76)}
+.title{font-size:18px;font-weight:600}
+mark{background:#e4ebfc;color:inherit;border-radius:3px;padding:0 1px}
+.meta{font-size:15px;color:#656c79;margin-top:3px}
+</style></head><body>
+<img class="logo" src="../icon.svg" alt="">
+<div class="text">
+	<h1>Braintum Search</h1>
+	<p class="sub">Apache Solr powered search for WordPress</p>
+	<div class="chips">
+		<span class="chip">Results as you type</span>
+		<span class="chip">Faceted filters</span>
+		<span class="chip">WooCommerce</span>
+		<span class="chip">Automatic fallback</span>
+		<span class="chip">Multisite</span>
+	</div>
+</div>
+<div class="card" aria-hidden="true">
+	<div class="field">
+		<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5f6673" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20"/></svg>
+		<span>hoo<span class="caret"></span></span>
+	</div>
+	<div class="tabs"><span class="tab on">All 6</span><span class="tab">Products 4</span><span class="tab">Posts 2</span></div>
+	<div class="hit"><span class="thumb t1"></span><div><div class="title"><mark>Hoo</mark>die with Logo</div><div class="meta">Product · $45.00</div></div></div>
+	<div class="hit"><span class="thumb t2"></span><div><div class="title"><mark>Hoo</mark>die with Zipper</div><div class="meta">Product · $45.00</div></div></div>
+	<div class="hit"><span class="thumb t3"></span><div><div class="title">Choosing a <mark>hoo</mark>die</div><div class="meta">Post · Style guide</div></div></div>
+</div>
+</body></html>

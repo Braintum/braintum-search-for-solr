@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Braintum Search">
+	<defs>
+		<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+			<stop offset="0" stop-color="#4a6ff0"/>
+			<stop offset="1" stop-color="#1f3db3"/>
+		</linearGradient>
+	</defs>
+	<rect width="256" height="256" rx="56" fill="url(#bg)"/>
+	<!-- Lens and handle. -->
+	<circle cx="112" cy="110" r="62" fill="#fff" fill-opacity="0.14" stroke="#fff" stroke-width="18"/>
+	<path d="M158 156 L204 202" stroke="#fff" stroke-width="26" stroke-linecap="round"/>
+	<!-- Ranked results: the best match first and longest. -->
+	<rect x="80" y="84" width="66" height="12" rx="6" fill="#fff"/>
+	<rect x="80" y="105" width="50" height="12" rx="6" fill="#fff" fill-opacity="0.8"/>
+	<rect x="80" y="126" width="34" height="12" rx="6" fill="#fff" fill-opacity="0.6"/>
+</svg>

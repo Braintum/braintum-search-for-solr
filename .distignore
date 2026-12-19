@@ -8,6 +8,10 @@
 .distignore
 .editorconfig
 .claude
+
+# Directory artwork and its sources. Published to the SVN assets/ folder by
+# bin/deploy-svn.sh, never inside the plugin.
+.wordpress-org
 .legacy
 
 # The package directory itself. Without this, rsync copies the destination
