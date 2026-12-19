@@ -300,6 +300,18 @@ Braintum Search → Tools keeps the last fifty indexing runs and the posts that 
 inside each one, with a link to each. `wp braintum-search history --failures` shows
 the same list.
 
+== Screenshots ==
+
+1. The search popup. Results appear as visitors type, grouped by content type, with product images and prices.
+2. Each content type has its own tab with its count, and keeps loading more results as the visitor scrolls.
+3. The theme's own results page, answered by Solr, with the Search filters block counting content types, categories and product attributes.
+4. The suggestion list, the lighter alternative to the popup: matching titles under the theme's search field.
+5. Dashboard: search, instant search, the connection, the queue and the last full index at a glance.
+6. Connection: the Solr address and credentials, the search switches, and a diagnosis of the connection, schema and faceting.
+7. Content: the post types to index and the custom fields that may be searched.
+8. Search: field weighting, matching rules, what happens when nothing matches, and the filters visitors can use.
+9. Tools: apply the schema, reindex, build a replacement index alongside the live one, and the history of indexing runs.
+
 == Changelog ==
 
 = 1.0.0 =

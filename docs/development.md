@@ -33,6 +33,7 @@ a seam has leaked and the fix belongs in the code, not the test.
 | `BRAINTUM_SEARCH_A11Y_URL=… npm run test:a11y` | Keyboard and axe-core audit of the search popup on a running site; see `tests/a11y/search-modal.js` |
 | `php bin/check-version.php` | Verify the header, constant and readme agree |
 | `bash bin/build-release.sh` | Build the release package, zip, checksum and manifest into `build/`; see [Release package](#release-package) |
+| `bash bin/deploy-svn.sh` | Prepare a WordPress.org release in `build/svn`; `--commit` publishes it. See [Publishing to WordPress.org](#publishing-to-wordpressorg) |
 
 ### Why `composer.json` pins a platform
 
@@ -140,6 +141,66 @@ the `braintum-search-package` artifact of the run.
 
 Build a release from a clean checkout. The script warns when the working tree
 has uncommitted changes, and the manifest records it.
+
+## Publishing to WordPress.org
+
+The directory serves the plugin from Subversion, at
+`https://plugins.svn.wordpress.org/braintum-search-for-solr/`: `trunk/` is the
+latest code, `tags/<version>/` an unchangeable copy of each release, and
+`assets/` the icon, banners and screenshots, which never ship in the plugin.
+
+```bash
+git switch master && git pull
+bash bin/deploy-svn.sh            # prepare, commit nothing
+bash bin/deploy-svn.sh --commit   # prepare, show the changes, ask, commit
+```
+
+The script refuses a working tree with uncommitted changes, version strings
+that disagree, a screenshot count that differs from the readme's captions, and a
+version whose tag is already published. It rebuilds the package with
+`bin/build-release.sh`, copies it into `trunk/`, copies `trunk/` to
+`tags/<version>/`, replaces `assets/` with `.wordpress-org/` and sets the image
+MIME types the directory needs to display them. Without `--commit` the working
+copy stays in `build/svn` for inspection. It commits as `braintum`, or as
+`SVN_USERNAME`; Subversion asks for the SVN password set on the WordPress.org
+profile under Account & Security.
+
+A published tag is never rewritten. To ship a change, raise the version
+everywhere `bin/check-version.php` checks and release again. Artwork and
+screenshots can change at any time: `bash bin/deploy-svn.sh --assets-only`.
+
+### Directory artwork
+
+`.wordpress-org/` holds what goes into `assets/`. It is excluded from the
+package by `.distignore`.
+
+| | |
+| --- | --- |
+| `icon.svg`, `icon-128x128.png`, `icon-256x256.png` | The plugin icon. The SVG is the source |
+| `banner-772x250.png`, `banner-1544x500.png` | The header banner |
+| `screenshot-1.png` … | Captioned, in order, by the readme's `== Screenshots ==` section |
+| `src/` | The pages the icon and banners are rendered from. Not published |
+
+```bash
+node bin/wporg-assets.js          # icon and banners, from .wordpress-org/src
+```
+
+The screenshots come from a running site, through the installed Chrome:
+
+```bash
+BRAINTUM_SEARCH_SHOTS_URL=http://example.test \
+BRAINTUM_SEARCH_SHOTS_USER=admin BRAINTUM_SEARCH_SHOTS_PASS=… \
+BRAINTUM_SEARCH_SHOTS_SUGGEST_PATH=/help/ \
+  node bin/wporg-screenshots.js
+```
+
+The site needs Braintum Search connected and indexed, search replacement and
+the popup on, WooCommerce with its sample products, posts and pages that match
+"hoo", the "Search filters" block on the search template, and a page with a
+search field near the top for the suggestion list. The first set was taken on
+WordPress 7.2 with the Ipsum theme. The script switches instant search to the
+suggestion list for one screenshot and back. Change a caption whenever the
+screenshot it describes changes.
 
 ## Solr for backend tests
 
